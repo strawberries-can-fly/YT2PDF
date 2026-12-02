@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.mp4
+*.webm
+*.mkv
+*.pdf
+*.vtt
+*.meta.json
+*_keyframes*/
+model.onnx
