@@ -42,6 +42,15 @@ try:
         elif choice == "8":
             url = input("Enter video URL: ")
             download_presentation_pdf_embed(url)
+        elif choice == "9":
+            import test_gpu
+            try:
+                test_gpu.main()
+            except (RuntimeError, FileNotFoundError) as e:
+                print(f"GPU test failed: {e}")
+        elif choice == "10":
+            url = input("Enter playlist URL: ")
+            download_playlist_presentations_ask(url)
         elif choice == "0":
             break
         else:

@@ -54,6 +54,17 @@ uv run python test_gpu.py --bench    # also compare CPU vs GPU speed first
 Known state: on a synthetic test the embedding mode merged slides that differ only in a digit and
 dropped a 0.6 s slide. It is an experiment, not wired into `main.py`.
 
+## Playlists
+
+Menu option 10 turns a whole playlist into one PDF per video, in a folder named after the playlist. It asks
+whether to use the GPU embedding detector and whether to keep the downloaded videos. Videos that already have
+a PDF are skipped, so an interrupted run can be repeated. Test it with:
+```powershell
+uv run python test_playlist.py               # first 2 videos
+uv run python test_playlist.py --all         # all 20
+uv run python test_playlist.py --delete-videos
+```
+
 ## New GitHub repo with gh CLI
 ```bash
 gh auth login                    # once

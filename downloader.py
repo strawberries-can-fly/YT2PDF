@@ -1,8 +1,10 @@
 import json
+import os
 import re
 import shutil
 import subprocess
 import tempfile
+import time
 from collections import namedtuple
 from pathlib import Path
 
@@ -325,6 +327,87 @@ def download_presentation_pdf(url, embed_model=None):
     out = Path.cwd() / f"{safe}_presentation{suffix}.pdf"
     if make_presentation_pdf(meta.title, meta.creator, meta.page, build_sections(words, keyframes), out):
         print(f"Saved presentation PDF to {out}")
+        return out
+
+
+def list_playlist(url):
+    """(playlist title, [(video id, title), ...]) for a playlist URL."""
+    res = subprocess.run(
+        ytdlp_cmd() + ["--flat-playlist", "--no-warnings", "--print",
+                       "%(playlist_title)s\t%(id)s\t%(title)s", url],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    rows = [l.split("\t") for l in res.stdout.splitlines() if l.count("\t") >= 2]
+    if not rows:
+        return "", []
+    return rows[0][0], [(r[1], r[2]) for r in rows]
+
+
+def download_playlist_presentations(url, embed_model=None, keep_videos=True, limit=None):
+    """Turn every video of a playlist into its own presentation PDF.
+
+    PDFs go in a folder named after the playlist. Videos that already have a PDF are skipped,
+    so an interrupted run can be repeated. keep_videos=False deletes each video after its PDF.
+    """
+    title, videos = list_playlist(url)
+    if not videos:
+        print("Could not read the playlist (is the URL a public playlist?).")
+        return []
+    if limit:
+        videos = videos[:limit]
+    folder = Path.cwd() / _safe_name(title if title not in ("", "NA") else "playlist")
+    folder.mkdir(exist_ok=True)
+    print(f"Playlist '{title}': {len(videos)} videos -> {folder}")
+
+    suffix = "_embed" if embed_model else ""
+    saved, failed = [], []
+    origin = Path.cwd()
+    os.chdir(folder)                      # the single-video pipeline works in the current folder
+    try:
+        for n, (vid, vtitle) in enumerate(videos, start=1):
+            print(f"\n[{n}/{len(videos)}] {vtitle}")
+            video_url = f"https://www.youtube.com/watch?v={vid}"
+            try:
+                meta = resolve_meta(video_url)
+                pdf = Path.cwd() / f"{_safe_name(meta.title)}_presentation{suffix}.pdf"
+                if pdf.exists():
+                    print("PDF already exists - skipping.")
+                    saved.append(pdf)
+                    continue
+                pdf = download_presentation_pdf(video_url, embed_model=embed_model)
+                if pdf:
+                    saved.append(pdf)
+                    if not keep_videos:
+                        existing = find_existing_video(meta.id)
+                        if existing:
+                            existing.unlink()
+                else:
+                    failed.append(vtitle)
+            except KeyboardInterrupt:
+                raise
+            except Exception as e:
+                print(f"Failed: {e}")
+                failed.append(vtitle)
+            time.sleep(5)                 # be gentle with YouTube between videos
+    finally:
+        os.chdir(origin)
+    print(f"\nPlaylist done: {len(saved)} PDFs, {len(failed)} failed.")
+    for name in failed:
+        print(f"  failed: {name}")
+    return saved
+
+
+def download_playlist_presentations_ask(url):
+    """Interactive wrapper for the menu: asks for the detector and whether to keep the videos."""
+    model = None
+    if input("Use the experimental GPU embedding detector? (y/N): ").strip().lower() == "y":
+        default = Path.cwd() / "model.onnx"
+        model = input(f"Path to ONNX image encoder [{default.name}]: ").strip().strip('"') or str(default)
+        if not Path(model).is_file():
+            print(f"Model file not found: {model}")
+            return
+    keep = input("Keep the downloaded videos after making each PDF? (Y/n): ").strip().lower() != "n"
+    download_playlist_presentations(url, embed_model=model, keep_videos=keep)
 
 
 def download_presentation_pdf_embed(url):

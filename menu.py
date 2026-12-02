@@ -6,7 +6,9 @@ def show_menu():
     print("5. get transcript (timestamp every second)")
     print("6. get transcript (PDF with title & creator)")
     print("7. turn video into presentation (PDF with key frames + transcript)")
-    print("8. turn video into presentation - EXPERIMENTAL embedding detector (needs ONNX model)")
+    print("8. turn video into presentation - EXPERIMENTAL embedding detector (GPU, needs ONNX model)")
+    print("9. run GPU performance test (builds the test video's PDF and reports time)")
+    print("10. turn a whole playlist into PDFs (one per video)")
     print("0. exit")
     choice = input("Enter your choice: ")
     return choice
